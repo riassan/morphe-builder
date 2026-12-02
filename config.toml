@@ -44,7 +44,7 @@ arch = "arm64-v8a"
 version = "12.41.0-prod.01"
 
 [TikTok]
-enabled = false
+enabled = true
 rv-brand = "Hushfeed"
 patches-source = "SysAdminDoc/hushfeed"
 included-patches = "'AMOLED dark theme'"
