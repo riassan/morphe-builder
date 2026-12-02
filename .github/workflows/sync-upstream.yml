@@ -25,27 +25,50 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
+          git remote remove upstream 2>/dev/null || true
           git remote add upstream https://github.com/VVispy/morphe-builder.git
           git fetch upstream main
 
           git checkout upstream/main -- . ':(exclude).github/workflows'
 
           python3 - << 'EOF'
+          import re
+
           with open("config.toml", "r", encoding="utf-8") as f:
-              text = f.read()
+              text = f.read().replace("\r\n", "\n")
 
-          yt_target = '[YouTube]\nenabled = true\npatcher-args = """\\\n  -e "Custom branding" -OappIcon=original \\'
-          yt_replace = '[YouTube]\nenabled = true\npatcher-args = """\\\n  -e "Custom branding" -OappIcon=original \\\n  -e "Change package name" -OpackageName="com.hulu.plus" \\'
+          def inject_pkg(content, section, pkg_name):
+              arg = f'-e "Change package name" -OpackageName="{pkg_name}"'
+              pattern = rf'(\[{re.escape(section)}\]\n.*?)(?=\n\[|\Z)'
+              m = re.search(pattern, content, flags=re.S)
+              if not m:
+                  raise RuntimeError(f"Bolum bulunamadi: [{section}]")
+              block = m.group(1)
+              if pkg_name in block:
+                  return content
+              if re.search(r'patcher-args\s*=\s*"""\\?\n', block):
+                  new_block = re.sub(
+                      r'(patcher-args\s*=\s*"""\\?\n)',
+                      lambda x: x.group(1) + f'  {arg} \\\n',
+                      block,
+                      count=1,
+                  )
+              elif re.search(r'patcher-args\s*=\s*"', block):
+                  esc = arg.replace('"', '\\"')
+                  new_block = re.sub(
+                      r'(patcher-args\s*=\s*")([^"]*)(")',
+                      lambda x: f'{x.group(1)}{x.group(2)} {esc}{x.group(3)}',
+                      block,
+                      count=1,
+                  )
+              else:
+                  new_block = block + f'\npatcher-args = """\\\n  {arg} \\\n  """'
+              return content[:m.start(1)] + new_block + content[m.end(1):]
 
-          ytm_target = '[YouTube-Music]\nenabled = true\npatcher-args = """\\\n  -e "Custom branding" -OappIcon=original \\'
-          ytm_replace = '[YouTube-Music]\nenabled = true\npatcher-args = """\\\n  -e "Custom branding" -OappIcon=original \\\n  -e "Change package name" -OpackageName="com.peacocktv.peacockandroid" \\'
+          text = inject_pkg(text, "YouTube", "com.hulu.plus")
+          text = inject_pkg(text, "YouTube-Music", "com.peacocktv.peacockandroid")
 
-          assert yt_target in text, "YouTube patcher-args blogu bulunamadi"
-          assert ytm_target in text, "YouTube-Music patcher-args blogu bulunamadi"
-
-          text = text.replace(yt_target, yt_replace, 1).replace(ytm_target, ytm_replace, 1)
-
-          with open("config.toml", "w", encoding="utf-8") as f:
+          with open("config.toml", "w", encoding="utf-8", newline="\n") as f:
               f.write(text)
           EOF
 
@@ -58,8 +81,20 @@ jobs:
           fi
 
           if [ "$CHANGED" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            BUILD_WF=$(gh workflow list --json id,path -q '.[] | select(.path != ".github/workflows/sync-upstream.yml") | .id' | head -n 1)
-            if [ -n "$BUILD_WF" ]; then
-              gh workflow run "$BUILD_WF"
+            TARGET_WF=""
+            for wf in ci.yml build.yml; do
+              if [ -f ".github/workflows/$wf" ] && grep -q "workflow_dispatch" ".github/workflows/$wf"; then
+                TARGET_WF="$wf"
+                break
+              fi
+            done
+
+            if [ -z "$TARGET_WF" ]; then
+              echo "workflow_dispatch destekleyen ci.yml veya build.yml bulunamadi."
+              exit 1
             fi
+
+            echo "Tetiklenen workflow: $TARGET_WF"
+            gh workflow enable "$TARGET_WF" 2>/dev/null || true
+            gh workflow run "$TARGET_WF"
           fi
