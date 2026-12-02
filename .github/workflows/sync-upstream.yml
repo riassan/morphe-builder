@@ -1,0 +1,63 @@
+name: Sync Upstream and Build
+
+on:
+  schedule:
+    - cron: '0 */6 * * *' # Her 6 saatte bir ana depoyu kontrol eder
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync-and-trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync with upstream and apply custom package names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/VVispy/morphe-builder.git
+          git fetch upstream main
+
+          OLD_TREE=$(git rev-parse HEAD^{tree})
+          git reset --hard upstream/main
+
+          python3 - << 'EOF'
+          with open("config.toml", "r", encoding="utf-8") as f:
+              text = f.read()
+
+          yt_target = '[YouTube]\nenabled = true\npatcher-args = """\\\n  -e "Custom branding" -OappIcon=original \\'
+          yt_replace = '[YouTube]\nenabled = true\npatcher-args = """\\\n  -e "Custom branding" -OappIcon=original \\\n  -e "Change package name" -OpackageName="com.hulu.plus" \\'
+
+          ytm_target = '[YouTube-Music]\nenabled = true\npatcher-args = """\\\n  -e "Custom branding" -OappIcon=original \\'
+          ytm_replace = '[YouTube-Music]\nenabled = true\npatcher-args = """\\\n  -e "Custom branding" -OappIcon=original \\\n  -e "Change package name" -OpackageName="com.peacocktv.peacockandroid" \\'
+
+          assert yt_target in text, "YouTube patcher-args blogu bulunamadi"
+          assert ytm_target in text, "YouTube-Music patcher-args blogu bulunamadi"
+
+          text = text.replace(yt_target, yt_replace, 1).replace(ytm_target, ytm_replace, 1)
+
+          with open("config.toml", "w", encoding="utf-8") as f:
+              f.write(text)
+          EOF
+
+          git add config.toml
+          git commit -m "chore: sync upstream and apply custom package names" || true
+          NEW_TREE=$(git rev-parse HEAD^{tree})
+
+          if [ "$OLD_TREE" != "$NEW_TREE" ]; then
+            git push --force origin main
+            BUILD_WF=$(gh workflow list --json id,path -q '.[] | select(.path != ".github/workflows/sync-upstream.yml") | .id' | head -n 1)
+            if [ -n "$BUILD_WF" ]; then
+              gh workflow run "$BUILD_WF"
+            fi
+          fi
