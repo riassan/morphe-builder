@@ -44,6 +44,9 @@ jobs:
           with open("config.toml", "r", encoding="utf-8") as f:
               text = f.read().replace("\r\n", "\n")
 
+          # TikTok bolumunu tamamen kaldir
+          text = re.sub(r'(?ms)^\[TikTok\]\n.*?(?=^\[|\Z)', '', text)
+
           def inject_pkg(content, section, pkg_name):
               arg = f'-e "Change package name" -OpackageName="{pkg_name}"'
               pattern = rf'(\[{re.escape(section)}\]\n.*?)(?=\n\[|\Z)'
@@ -74,6 +77,7 @@ jobs:
 
           text = inject_pkg(text, "YouTube", "com.hulu.plus")
           text = inject_pkg(text, "YouTube-Music", "com.peacocktv.peacockandroid")
+          text = text.rstrip() + "\n"
 
           with open("config.toml", "w", encoding="utf-8", newline="\n") as f:
               f.write(text)
