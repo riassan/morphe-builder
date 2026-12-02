@@ -103,6 +103,6 @@ jobs:
             fi
 
             echo "Tetiklenen workflow: $TARGET_WF"
-         gh workflow enable "$TARGET_WF" -R "${{ github.repository }}" 2>/dev/null || true
-         gh workflow run "$TARGET_WF" -R "${{ github.repository }}" --ref main
-       fi
+            gh workflow enable "$TARGET_WF" -R "${{ github.repository }}" 2>/dev/null || true
+            gh workflow run "$TARGET_WF" -R "${{ github.repository }}" --ref main
+          fi
