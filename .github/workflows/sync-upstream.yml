@@ -2,7 +2,7 @@ name: Sync Upstream and Build
 
 on:
   schedule:
-    - cron: '0 */6 * * *' # Her 6 saatte bir ana depoyu kontrol eder
+    - cron: '0 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -28,8 +28,7 @@ jobs:
           git remote add upstream https://github.com/VVispy/morphe-builder.git
           git fetch upstream main
 
-          OLD_TREE=$(git rev-parse HEAD^{tree})
-          git reset --hard upstream/main
+          git checkout upstream/main -- . ':(exclude).github/workflows'
 
           python3 - << 'EOF'
           with open("config.toml", "r", encoding="utf-8") as f:
@@ -50,12 +49,15 @@ jobs:
               f.write(text)
           EOF
 
-          git add config.toml
-          git commit -m "chore: sync upstream and apply custom package names" || true
-          NEW_TREE=$(git rev-parse HEAD^{tree})
+          CHANGED=false
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: sync upstream and apply custom package names"
+            git push origin main
+            CHANGED=true
+          fi
 
-          if [ "$OLD_TREE" != "$NEW_TREE" ]; then
-            git push --force origin main
+          if [ "$CHANGED" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             BUILD_WF=$(gh workflow list --json id,path -q '.[] | select(.path != ".github/workflows/sync-upstream.yml") | .id' | head -n 1)
             if [ -n "$BUILD_WF" ]; then
               gh workflow run "$BUILD_WF"
