@@ -62,7 +62,7 @@ jobs:
           text = re.sub(r'(?ms)^\[TikTok\]\n.*?(?=^\[|\Z)', '', text)
 
           def inject_pkg(content, section, pkg_name):
-              arg = f'-e "Change package name" -OpackageName="{pkg_name}"'
+              arg = f'-e "Clone app" -OpackageName={pkg_name}'
               pattern = rf'(\[{re.escape(section)}\]\n.*?)(?=\n\[|\Z)'
               m = re.search(pattern, content, flags=re.S)
               if not m:
@@ -107,6 +107,9 @@ jobs:
           fi
 
           if [ "$CHANGED" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # ci.yml'nin ayni surum diyerek build'i atlamamasi icin update dalini sifirla
+            git push origin --delete update 2>/dev/null || true
+
             TARGET_WF=""
             for wf in ci.yml build.yml; do
               if [ -f ".github/workflows/$wf" ] && grep -q "workflow_dispatch" ".github/workflows/$wf"; then
