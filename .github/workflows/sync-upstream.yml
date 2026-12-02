@@ -29,12 +29,26 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          git fetch origin main
+          git fetch origin main --no-tags
           git checkout -B main origin/main
+
+          # Release bagli olmayan eski fork tag'lerini (2..61 gibi) temizle
+          if RELEASE_TAGS=$(gh release list -R "${{ github.repository }}" -L 200 --json tagName -q '.[].tagName'); then
+            TO_DELETE=()
+            while IFS= read -r t; do
+              [ -z "$t" ] && continue
+              if ! printf '%s\n' "$RELEASE_TAGS" | grep -Fxq "$t"; then
+                TO_DELETE+=("$t")
+              fi
+            done < <(git ls-remote --tags --refs origin | awk -F'refs/tags/' '{print $2}')
+            if [ ${#TO_DELETE[@]} -gt 0 ]; then
+              git push origin --delete "${TO_DELETE[@]}" || true
+            fi
+          fi
 
           git remote remove upstream 2>/dev/null || true
           git remote add upstream https://github.com/VVispy/morphe-builder.git
-          git fetch upstream main
+          git fetch upstream main --no-tags
 
           git checkout upstream/main -- . ':(exclude).github/workflows'
 
