@@ -2,8 +2,14 @@ name: Sync Upstream and Build
 
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '0 */2 * * *'
   workflow_dispatch:
+    inputs:
+      force_rebuild_all:
+        description: 'Force rebuild of all apps'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -22,10 +28,14 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sync with upstream and apply custom package names
+      - name: Sync with upstream release and apply custom config
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          FORCE_REBUILD_ALL: ${{ inputs.force_rebuild_all || false }}
         run: |
+          set -euo pipefail
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
@@ -46,14 +56,48 @@ jobs:
             fi
           fi
 
+          TMPDIR_SYNC=$(mktemp -d)
+          trap 'rm -rf "$TMPDIR_SYNC"' EXIT
+
+          gh api "repos/VVispy/morphe-builder/releases?per_page=15" > "$TMPDIR_SYNC/upstream_releases.json"
+          UPSTREAM_TAG=$(jq -r '[.[] | select((.draft | not) and (.prerelease | not))][0].tag_name // empty' "$TMPDIR_SYNC/upstream_releases.json")
+          if [ -z "$UPSTREAM_TAG" ]; then
+            echo "Upstream release tag bulunamadi."
+            exit 1
+          fi
+          echo "Son upstream release tag: $UPSTREAM_TAG"
+
           git remote remove upstream 2>/dev/null || true
           git remote add upstream https://github.com/VVispy/morphe-builder.git
-          git fetch upstream main --no-tags
+          git fetch --no-tags upstream "refs/tags/${UPSTREAM_TAG}"
 
-          git checkout upstream/main -- . ':(exclude).github/workflows'
+          git checkout FETCH_HEAD -- . ':(exclude).github/workflows' ':(exclude).github/scripts'
 
+          UPSTREAM_RELEASES_JSON="$TMPDIR_SYNC/upstream_releases.json" \
+          PINNED_PATCHES_FILE="$TMPDIR_SYNC/pinned_patches.txt" \
           python3 - << 'EOF'
+          import json
+          import os
           import re
+          import subprocess
+          import tomllib
+
+          releases_path = os.environ["UPSTREAM_RELEASES_JSON"]
+          pinned_path = os.environ["PINNED_PATCHES_FILE"]
+
+          with open(releases_path, "r", encoding="utf-8") as f:
+              releases = json.load(f)
+
+          upstream_patches = {}
+          patch_line_re = re.compile(r'(?m)^Patches:\s*([^/\s]+/[^/\s]+)/(patches-(.+?)\.([^.\s]+))\s*$')
+          for rel in releases:
+              if rel.get("draft") or rel.get("prerelease"):
+                  continue
+              body = rel.get("body") or ""
+              for m in patch_line_re.finditer(body):
+                  src, fname, ver = m.group(1), m.group(2), m.group(3)
+                  if src not in upstream_patches:
+                      upstream_patches[src] = (ver, fname)
 
           with open("config.toml", "r", encoding="utf-8") as f:
               text = f.read().replace("\r\n", "\n")
@@ -86,47 +130,135 @@ jobs:
                       count=1,
                   )
               else:
-                  new_block = block + f'\npatcher-args = """\\\n  {arg} \\\n  """'
+                  new_block = block.rstrip() + f'\npatcher-args = """\\\n  {arg} \\\n  """'
+              return content[:m.start(1)] + new_block + content[m.end(1):]
+
+          def resolve_tag(src, ver, cache):
+              if src in cache:
+                  return cache[src]
+              candidates = [ver] if ver.startswith("v") else [f"v{ver}", ver]
+              for candidate in candidates:
+                  res = subprocess.run(
+                      ["gh", "api", f"repos/{src}/releases/tags/{candidate}", "--jq", ".tag_name"],
+                      capture_output=True,
+                      text=True,
+                  )
+                  tag = res.stdout.strip()
+                  if res.returncode == 0 and tag:
+                      cache[src] = tag
+                      return tag
+              raise RuntimeError(f"Release tag bulunamadi: {src} ({ver})")
+
+          def inject_patches_version(content, section, tag):
+              pattern = rf'(\[{re.escape(section)}\]\n.*?)(?=\n\[|\Z)'
+              m = re.search(pattern, content, flags=re.S)
+              if not m:
+                  raise RuntimeError(f"Bolum bulunamadi: [{section}]")
+              block = m.group(1)
+              line = f'patches-version = "{tag}"'
+              if re.search(r'(?m)^patches-source\s*=.*$', block):
+                  new_block = re.sub(
+                      r'(?m)^(patches-source\s*=.*)$',
+                      lambda x: f'{x.group(1)}\n{line}',
+                      block,
+                      count=1,
+                  )
+              else:
+                  new_block = re.sub(
+                      rf'^(\[{re.escape(section)}\]\n)',
+                      lambda x: f'{x.group(1)}{line}\n',
+                      block,
+                      count=1,
+                  )
               return content[:m.start(1)] + new_block + content[m.end(1):]
 
           text = inject_pkg(text, "YouTube", "com.hulu.plus")
           text = inject_pkg(text, "YouTube-Music", "com.peacocktv.peacockandroid")
+
+          cfg = tomllib.loads(text)
+          def_src = cfg.get("patches-source", "MorpheApp/morphe-patches")
+          def_ver = cfg.get("patches-version")
+          tag_cache = {}
+          expected_patch_lines = []
+
+          for section, val in cfg.items():
+              if not isinstance(val, dict):
+                  continue
+              if val.get("enabled", True) is False:
+                  continue
+              if val.get("patches-version", def_ver) is not None:
+                  continue
+              src = val.get("patches-source", def_src)
+              if src in upstream_patches:
+                  ver, fname = upstream_patches[src]
+                  tag = resolve_tag(src, ver, tag_cache)
+                  text = inject_patches_version(text, section, tag)
+                  expected_line = f"Patches: {src}/{fname}"
+                  if expected_line not in expected_patch_lines:
+                      expected_patch_lines.append(expected_line)
+
           text = text.rstrip() + "\n"
+          tomllib.loads(text)
 
           with open("config.toml", "w", encoding="utf-8", newline="\n") as f:
               f.write(text)
+
+          with open(pinned_path, "w", encoding="utf-8", newline="\n") as f:
+              for line in expected_patch_lines:
+                  f.write(line + "\n")
           EOF
 
           CHANGED=false
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "chore: sync upstream and apply custom package names"
+            git commit -m "chore: sync upstream (release ${UPSTREAM_TAG}) and apply custom config"
             git pull --rebase -X theirs origin main
             git push origin main
             CHANGED=true
           fi
           echo "Upstream dosya degisikligi: $CHANGED"
 
-          # Dosya degisikligi varsa (veya elle calistirildiysa) update dalini sifirla
-          # ki ci.yml sürüm kontrolünde 'ilk build' deyip kesin build alsin.
-          if [ "$CHANGED" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            git push origin --delete update 2>/dev/null || true
+          # update dalini silme; bump gecmisi ve artimli build kontrolu korunmali
+          git fetch origin refs/heads/update:refs/remotes/origin/update --no-tags 2>/dev/null || true
+
+          NEEDS_PATCH_BUILD=false
+          RC=0
+          bash .github/scripts/restore-build-md.sh || RC=$?
+          if [ "$RC" -gt 1 ]; then exit "$RC"; fi
+          if [ "$RC" = 1 ]; then
+            echo "Gecerli onceki build.md bulunamadi; build gerekli."
+            NEEDS_PATCH_BUILD=true
+          else
+            mv -f build.md "$TMPDIR_SYNC/fork_build.md"
+            while IFS= read -r expected_line; do
+              [ -z "$expected_line" ] && continue
+              if ! grep -Fq "$expected_line" "$TMPDIR_SYNC/fork_build.md"; then
+                echo "Eksik veya guncellenmemis yama surumu: $expected_line"
+                NEEDS_PATCH_BUILD=true
+              fi
+            done < "$TMPDIR_SYNC/pinned_patches.txt"
           fi
 
-          # ci.yml'yi HER calismada tetikle: yeni yama/uygulama surumu olup olmadigini
-          # ci.yml kendi icinde kontrol eder, yeni surum yoksa build'i atlar.
           TARGET_WF=""
+          if [ "$FORCE_REBUILD_ALL" = "true" ]; then
+            TARGET_WF="build.yml"
+          elif [ "$NEEDS_PATCH_BUILD" = "true" ]; then
+            TARGET_WF="ci.yml"
+          elif [ "$CHANGED" = "true" ]; then
+            TARGET_WF="build.yml"
+          else
+            echo "Upstream ile senkron ve tum yama surumleri guncel. Build gerekmiyor."
+            exit 0
+          fi
+
           for wf in ci.yml build.yml; do
-            if [ -f ".github/workflows/$wf" ] && grep -q "workflow_dispatch" ".github/workflows/$wf"; then
-              TARGET_WF="$wf"
-              break
+            IN_PROGRESS=$(gh run list -R "${{ github.repository }}" --workflow "$wf" --status in_progress --json databaseId --jq 'length')
+            QUEUED=$(gh run list -R "${{ github.repository }}" --workflow "$wf" --status queued --json databaseId --jq 'length')
+            if [ "${IN_PROGRESS:-0}" -gt 0 ] || [ "${QUEUED:-0}" -gt 0 ]; then
+              echo "$wf zaten calisiyor veya sirada (in_progress=$IN_PROGRESS, queued=$QUEUED). Tekrar tetiklenmiyor."
+              exit 0
             fi
           done
-
-          if [ -z "$TARGET_WF" ]; then
-            echo "workflow_dispatch destekleyen ci.yml veya build.yml bulunamadi."
-            exit 1
-          fi
 
           echo "Tetiklenen workflow: $TARGET_WF"
           gh workflow enable "$TARGET_WF" -R "${{ github.repository }}" 2>/dev/null || true
