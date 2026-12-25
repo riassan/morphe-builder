@@ -42,10 +42,7 @@ def resolve_pkg_id(section: str, val: dict, patches_src: str) -> str:
     patcher_args = val.get("patcher-args") or ""
     m = PKG_OPTION_RE.search(patcher_args)
     if m:
-        custom_pkg = m.group(1) or m.group(2) or m.group(3)
-        if "Clone app" in patcher_args and patches_src == "MorpheApp/morphe-patches":
-            return custom_pkg if custom_pkg.startswith("app.morphe.") else f"app.morphe.{custom_pkg}"
-        return custom_pkg
+        return m.group(1) or m.group(2) or m.group(3)
     return stock_pkg
 
 
