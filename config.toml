@@ -3,7 +3,7 @@ parallel-jobs = 1
 
 
 [YouTube]
-patches-version = "v2.7.0"
+patches-version = "v2.8.0"
 patcher-args = """\
   -e "Clone app" -OpackageName=com.hulu.plus \
   -e "Custom branding" -OappIcon=original \
@@ -12,7 +12,7 @@ direct-dlurl = "https://cloud.doley.qzz.io/f/l29S4/com.google.android.youtube-21
 
 
 [YouTube-Music]
-patches-version = "v2.7.0"
+patches-version = "v2.8.0"
 patcher-args = """\
   -e "Clone app" -OpackageName=com.peacocktv.peacockandroid \
   -e "Custom branding" -OappIcon=original \
@@ -22,7 +22,7 @@ arch = "arm64-v8a"
 
 
 [Reddit]
-patches-version = "v2.7.0"
+patches-version = "v2.8.0"
 direct-dlurl = "https://cloud.doley.qzz.io/f/0JTp/com.reddit.frontpage-2026.40.0-all.apkm"
 
 
