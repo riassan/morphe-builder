@@ -71,7 +71,7 @@ jobs:
           git remote add upstream https://github.com/VVispy/morphe-builder.git
           git fetch --no-tags upstream "refs/tags/${UPSTREAM_TAG}"
 
-          git checkout FETCH_HEAD -- . ':(exclude).github/workflows' ':(exclude).github/scripts'
+          git checkout FETCH_HEAD -- . ':(exclude).github/workflows' ':(exclude).github/scripts' ':(exclude)README.md' ':(exclude)obtainium.json'
 
           UPSTREAM_RELEASES_JSON="$TMPDIR_SYNC/upstream_releases.json" \
           PINNED_PATCHES_FILE="$TMPDIR_SYNC/pinned_patches.txt" \
@@ -208,15 +208,21 @@ jobs:
                   f.write(line + "\n")
           EOF
 
+          python3 .github/scripts/update-obtainium.py
+
           CHANGED=false
+          BUILD_FILES_CHANGED=false
           git add -A
           if ! git diff --cached --quiet; then
+            if ! git diff --cached --quiet -- . ':(exclude)README.md' ':(exclude)obtainium.json'; then
+              BUILD_FILES_CHANGED=true
+            fi
             git commit -m "chore: sync upstream (release ${UPSTREAM_TAG}) and apply custom config"
             git pull --rebase -X theirs origin main
             git push origin main
             CHANGED=true
           fi
-          echo "Upstream dosya degisikligi: $CHANGED"
+          echo "Upstream dosya degisikligi: $CHANGED (build dosyalari: $BUILD_FILES_CHANGED)"
 
           # update dalini silme; bump gecmisi ve artimli build kontrolu korunmali
           git fetch origin refs/heads/update:refs/remotes/origin/update --no-tags 2>/dev/null || true
@@ -244,7 +250,7 @@ jobs:
             TARGET_WF="build.yml"
           elif [ "$NEEDS_PATCH_BUILD" = "true" ]; then
             TARGET_WF="ci.yml"
-          elif [ "$CHANGED" = "true" ]; then
+          elif [ "$BUILD_FILES_CHANGED" = "true" ]; then
             TARGET_WF="build.yml"
           else
             echo "Upstream ile senkron ve tum yama surumleri guncel. Build gerekmiyor."

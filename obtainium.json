@@ -1,0 +1,47 @@
+{
+  "apps": [
+    {
+      "id": "app.morphe.android.gms",
+      "url": "https://github.com/MorpheApp/MicroG-RE",
+      "author": "MorpheApp",
+      "name": "Morphe MicroG",
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\",\"versionDetection\":true,\"apkFilterRegEx\":\"noicon\",\"invertAPKFilter\":true,\"autoApkFilterByArch\":true,\"appName\":\"Morphe MicroG\"}"
+    },
+    {
+      "id": "app.morphe.com.hulu.plus",
+      "url": "https://github.com/riassan/morphe-builder",
+      "author": "riassan",
+      "name": "YouTube (Morphe)",
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\",\"versionDetection\":false,\"apkFilterRegEx\":\"^youtube-morphe-.*\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"YouTube (Morphe)\"}"
+    },
+    {
+      "id": "app.morphe.com.peacocktv.peacockandroid",
+      "url": "https://github.com/riassan/morphe-builder",
+      "author": "riassan",
+      "name": "YouTube Music (Morphe)",
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\",\"versionDetection\":false,\"apkFilterRegEx\":\"^youtube\\\\-music-morphe-.*\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"YouTube Music (Morphe)\"}"
+    },
+    {
+      "id": "com.reddit.frontpage",
+      "url": "https://github.com/riassan/morphe-builder",
+      "author": "riassan",
+      "name": "Reddit (Morphe)",
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\",\"versionDetection\":false,\"apkFilterRegEx\":\"^reddit-morphe-.*\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"Reddit (Morphe)\"}"
+    },
+    {
+      "id": "com.instagram.android",
+      "url": "https://github.com/riassan/morphe-builder",
+      "author": "riassan",
+      "name": "Instagram (Piko)",
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\",\"versionDetection\":false,\"apkFilterRegEx\":\"^instagram-piko-.*\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"Instagram (Piko)\"}"
+    },
+    {
+      "id": "com.twitter.android",
+      "url": "https://github.com/riassan/morphe-builder",
+      "author": "riassan",
+      "name": "X / Twitter (Piko)",
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\",\"versionDetection\":false,\"apkFilterRegEx\":\"^twitter-piko-.*\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"X / Twitter (Piko)\"}"
+    }
+  ],
+  "settings": null
+}
