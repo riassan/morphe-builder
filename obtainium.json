@@ -8,14 +8,14 @@
       "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\",\"versionDetection\":true,\"apkFilterRegEx\":\"noicon\",\"invertAPKFilter\":true,\"autoApkFilterByArch\":true,\"appName\":\"Morphe MicroG\"}"
     },
     {
-      "id": "app.morphe.com.hulu.plus",
+      "id": "com.hulu.plus",
       "url": "https://github.com/riassan/morphe-builder",
       "author": "riassan",
       "name": "YouTube (Morphe)",
       "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\",\"versionDetection\":false,\"apkFilterRegEx\":\"^youtube-morphe-.*\\\\.apk$\",\"autoApkFilterByArch\":true,\"appName\":\"YouTube (Morphe)\"}"
     },
     {
-      "id": "app.morphe.com.peacocktv.peacockandroid",
+      "id": "com.peacocktv.peacockandroid",
       "url": "https://github.com/riassan/morphe-builder",
       "author": "riassan",
       "name": "YouTube Music (Morphe)",
