@@ -1,4 +1,6 @@
+Instagram: 458.0.0.58.163  
 Reddit: 2026.40.0  
+Twitter: 12.53.0-prod.01  
 YouTube: 21.35.448  
 YouTube-Music: 9.35.54  
 
@@ -7,10 +9,9 @@ Use [zygisk-detach](https://github.com/j-hc/zygisk-detach) to detach YouTube and
 
 [revanced-magisk-module](https://github.com/j-hc/revanced-magisk-module)
   
+Patches: crimera/piko/patches-3.13.0.mpp  
+[Changelog](https://github.com/crimera/piko/releases/tag/v3.13.0)
+
+CLI: MorpheApp/morphe-cli/morphe-desktop-2.8.0-all.jar  
 Patches: MorpheApp/morphe-patches/patches-2.8.0.mpp  
-[Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.8.0)
-
-CLI: MorpheApp/morphe-cli/morphe-desktop-2.8.0-all.jar    
-
-Skipped:  
-Patches: crimera/piko/patches-3.13.0.mpp    
+[Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.8.0)  
